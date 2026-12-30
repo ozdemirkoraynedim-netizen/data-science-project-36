@@ -12,7 +12,28 @@ iterate et: `python watch.py` veya `pytest tests/test_question.py -v`
 
 NOT: Random Forest mesafe tabanlı DEĞİL (ağaç tabanlı) → **scaling GEREKMEZ**.
 """
+# Veri işleme / Data manipulation
+import pandas as pd
+import numpy as np
 
+# Görselleştirme / Visualization
+import matplotlib.pyplot as plt
+
+# Veri bölme ve çapraz doğrulama / Splitting and cross-validation
+from sklearn.model_selection import train_test_split, cross_val_score
+
+# Makine öğrenmesi modelleri / Machine learning models
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.tree import DecisionTreeClassifier
+
+# Performans metrikleri / Performance metrics
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    confusion_matrix
+)
 
 # 1. Veri setini yükle
 def load_heart_data(path='data/heart.csv'):
@@ -34,7 +55,10 @@ def load_heart_data(path='data/heart.csv'):
     - y = df['target']
     - X = df.drop(columns=['target'])
     """
-    pass
+    df = pd.read_csv(path)  # CSV dosyasını oku / Read CSV
+    y = df['target']  # Hedefi seç / Select target
+    X = df.drop(columns=['target'])  # Hedefi çıkar / Drop target
+    return X, y  # Verileri döndür / Return data
 
 
 # 2. Veriyi keşfet
@@ -61,7 +85,13 @@ def explore_data(X, y):
     - (y == 1).sum() → pozitif sayısı
     - list(X.columns) → feature isimleri
     """
-    pass
+    return {
+        'n_samples': X.shape[0],  # Hasta sayısı / Sample count
+        'n_features': X.shape[1],  # Değişken sayısı / Feature count
+        'positive_count': int((y == 1).sum()),  # Hasta / Positive count
+        'negative_count': int((y == 0).sum()),  # Sağlıklı / Negative count
+        'feature_names': list(X.columns)  # Değişken isimleri / Feature names
+    }
 
 
 # 3. Train / test böl
@@ -83,7 +113,12 @@ def split_data(X, y):
     İpucu:
     - from sklearn.model_selection import train_test_split
     """
-    pass
+    return train_test_split(
+        X, y,  # Bağımsız ve hedef değişkenler / Features and target
+        test_size=0.2,  # Test oranı / Test ratio
+        stratify=y,  # Sınıf oranını koru / Preserve class ratio
+        random_state=42  # Tekrarlanabilirlik / Reproducibility
+    )
 
 
 # 4. Random Forest eğit
@@ -104,7 +139,10 @@ def train_random_forest(X_train, y_train, n_estimators=100):
     - model = RandomForestClassifier(n_estimators=n_estimators, random_state=42)
     - model.fit(X_train, y_train)
     """
-    pass
+    model = RandomForestClassifier(n_estimators=n_estimators, random_state=42)  # Modeli kur / Initialize model
+    model.fit(X_train, y_train)  # Modeli eğit / Train model
+    return model  # Eğitilmiş modeli döndür / Return trained model
+
 
 
 # 5. Modeli değerlendir
@@ -127,7 +165,15 @@ def evaluate_model(model, X_test, y_test):
     - y_pred = model.predict(X_test)
     - precision/recall/f1 için zero_division=0 kullanabilirsin.
     """
-    pass
+    y_pred = model.predict(X_test)  # Tahmin yap / Predict
+
+    return {
+        'accuracy': accuracy_score(y_test, y_pred),  # Doğruluk / Accuracy
+        'precision': precision_score(y_test, y_pred, zero_division=0),  # Kesinlik / Precision
+        'recall': recall_score(y_test, y_pred, zero_division=0),  # Duyarlılık / Recall
+        'f1': f1_score(y_test, y_pred, zero_division=0),  # F1 skoru / F1 score
+        'confusion_matrix': confusion_matrix(y_test, y_pred)  # Karışıklık matrisi / Confusion matrix
+    }
 
 
 # 6. Feature importance — hangi faktör kalp hastalığını belirliyor?
@@ -151,7 +197,10 @@ def get_feature_importances(model, feature_names, top_n=10):
     - pairs.sort(key=lambda p: p[1], reverse=True)
     - pairs[:top_n]
     """
-    pass
+    importances = model.feature_importances_  # Önem skorları / Importance scores
+    pairs = list(zip(feature_names, importances))  # Eşleştir / Pair values
+    pairs.sort(key=lambda p: p[1], reverse=True)  # Azalan sırala / Sort descending
+    return pairs[:top_n]  # İlk n eleman / Return top n
 
 
 # 7. Feature importance barplot
@@ -173,7 +222,11 @@ def plot_feature_importances(model, feature_names):
     - ax.barh(names, values)  # en önemli en üstte görünsün diye listeyi ters çevir
     - return fig
     """
-    pass
+    pairs = get_feature_importances(model, feature_names, top_n=len(feature_names))  # Tüm önem skorları / All importances
+    names, values = zip(*pairs[::-1])  # Ters çevir ve ayır / Reverse and unpack
+    fig, ax = plt.subplots()  # Grafik oluştur / Create figure
+    ax.barh(names, values)  # Yatay bar çiz / Draw horizontal bars
+    return fig  # Grafiği döndür / Return figure
 
 
 # 8. n_estimators tuning
@@ -193,7 +246,14 @@ def tune_n_estimators(X_train, X_test, y_train, y_test, n_list):
     - Her n için train_random_forest(..., n_estimators=n) eğit
     - evaluate_model(...)['accuracy'] ile ölç
     """
-    pass
+    results = {}  # Sonuç sözlüğü / Results dictionary
+
+    for n in n_list:  # Ağaç sayılarını dene / Iterate tree counts
+        model = train_random_forest(X_train, y_train, n_estimators=n)  # Modeli eğit / Train model
+        metrics = evaluate_model(model, X_test, y_test)  # Modeli değerlendir / Evaluate model
+        results[n] = metrics['accuracy']  # Accuracy kaydet / Store accuracy
+
+    return results  # Sonuçları döndür / Return results
 
 
 # 9. Decision Tree vs Random Forest
@@ -214,7 +274,16 @@ def compare_dt_vs_rf(X_train, X_test, y_train, y_test):
     - RF için train_random_forest(..., n_estimators=100) kullan
     - from sklearn.metrics import accuracy_score
     """
-    pass
+    dt = DecisionTreeClassifier(random_state=42)  # Tek ağaç kur / Initialize DT
+    dt.fit(X_train, y_train)  # Ağacı eğit / Train DT
+
+    rf = train_random_forest(X_train, y_train, n_estimators=100)  # Ormanı eğit / Train RF
+
+    return {
+        'decision_tree': accuracy_score(y_test, dt.predict(X_test)),  # DT doğruluğu / DT accuracy
+        'random_forest': accuracy_score(y_test, rf.predict(X_test))  # RF doğruluğu / RF accuracy
+    }
+
 
 
 # 10. OOB (Out-Of-Bag) skoru
@@ -236,7 +305,9 @@ def get_oob_score(X_train, y_train, n_estimators=100):
       random_state=42)
     - .fit(X_train, y_train) sonrası .oob_score_ oku
     """
-    pass
+    model = RandomForestClassifier(n_estimators=n_estimators, oob_score=True, random_state=42)  # Modeli kur / Initialize model
+    model.fit(X_train, y_train)  # Modeli eğit / Train model
+    return model.oob_score_  # OOB skorunu döndür / Return OOB score
 
 
 # 11. Tek hasta için tahmin
@@ -262,7 +333,19 @@ def predict_patient(model, patient_row):
     - pred = int(model.predict(X_new)[0])
     - proba = float(model.predict_proba(X_new)[0, 1])
     """
-    pass
+    if isinstance(patient_row, dict):  # Dictionary kontrolü / Check dictionary
+        X_new = pd.DataFrame([patient_row], columns=model.feature_names_in_)  # DataFrame oluştur / Create DataFrame
+    else:
+        X_new = np.array(patient_row).reshape(1, -1)  # 2 boyuta dönüştür / Reshape to 2D
+
+    pred = int(model.predict(X_new)[0])  # Sınıf tahmini / Predict class
+    proba = float(model.predict_proba(X_new)[0, 1])  # Pozitif olasılık / Positive probability
+
+    return {
+        'prediction': pred,  # Tahmin / Prediction
+        'risk': 'yüksek' if pred == 1 else 'düşük',  # Risk sınıfı / Risk class
+        'probability': proba  # Olasılık / Probability
+    }
 
 
 # 12. Cross-validation
@@ -286,7 +369,13 @@ def cross_validate_rf(X, y, cv=5):
     - scores = cross_val_score(model, X, y, cv=cv, scoring='accuracy')
     - scores.mean(), scores.std()
     """
-    pass
+    model = RandomForestClassifier(n_estimators=100, random_state=42)  # Modeli kur / Initialize model
+    scores = cross_val_score(model, X, y, cv=cv, scoring='accuracy')  # Çapraz doğrula / Cross-validate
+
+    return {
+        'mean': float(scores.mean()),  # Ortalama / Mean
+        'std': float(scores.std())  # Standart sapma / Standard deviation
+    }
 
 
 # 13. Sade model — sadece en önemli feature'larla
@@ -313,7 +402,19 @@ def simplify_with_top_features(X_train, X_test, y_train, y_test, feature_names, 
     - X_train[top_feature_names] ile alt küme seç (DataFrame sütun seçimi)
     - Alt küme ile yeni RF eğit, evaluate_model ile ölç
     """
-    pass
+    full_model = train_random_forest(X_train, y_train)  # Tam modeli eğit / Train full model
+    full_acc = evaluate_model(full_model, X_test, y_test)['accuracy']  # Tam model doğruluğu / Full accuracy
+
+    pairs = get_feature_importances(full_model, feature_names, top_n)  # En önemli değişkenler / Top features
+    top_names = [p[0] for p in pairs]  # Değişken isimlerini al / Extract names
+
+    simple_model = train_random_forest(X_train[top_names], y_train)  # Sade modeli eğit / Train reduced model
+    simple_acc = evaluate_model(simple_model, X_test[top_names], y_test)['accuracy']  # Sade model doğruluğu / Reduced accuracy
+
+    return {
+        'all_features_acc': full_acc,  # Tam model / Full model
+        'top5_acc': simple_acc  # Sade model / Reduced model
+    }
 
 
 # 14. Tüm pipeline'ı uçtan uca çalıştır
@@ -337,7 +438,26 @@ def run_pipeline():
             'dt_vs_rf_diff': float (random_forest - decision_tree accuracy),
         }
     """
-    pass
+    X, y = load_heart_data()  # Veriyi yükle / Load data
+    X_train, X_test, y_train, y_test = split_data(X, y)  # Veriyi böl / Split data
+
+    model = train_random_forest(X_train, y_train)  # Modeli eğit / Train model
+    metrics = evaluate_model(model, X_test, y_test)  # Değerlendir / Evaluate model
+
+    top_feature = get_feature_importances(model, list(X.columns), top_n=1)[0][0]  # En önemli feature / Top feature
+
+    oob = get_oob_score(X_train, y_train)  # OOB skoru / OOB score
+
+    comparison = compare_dt_vs_rf(X_train, X_test, y_train, y_test)  # Karşılaştır / Compare models
+    diff = comparison['random_forest'] - comparison['decision_tree']  # Fark / Difference
+
+    return {
+        'n_samples': X.shape[0],  # Hasta sayısı / Sample count
+        'test_accuracy': metrics['accuracy'],  # Test doğruluğu / Test accuracy
+        'top_feature': top_feature,  # En önemli değişken / Top feature
+        'oob_score': oob,  # OOB skoru / OOB score
+        'dt_vs_rf_diff': diff  # Accuracy farkı / Accuracy difference
+    }
 
 
 if __name__ == "__main__":
